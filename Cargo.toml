@@ -1,0 +1,16 @@
+[package]
+name = "texforge"
+version = "0.1.0"
+edition = "2021"
+description = "Optimized, modernized Rust LaTeX IDE inspired by TeXstudio"
+
+[dependencies]
+eframe = { version = "=0.30.0", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+egui = "=0.30.0"
+image = { version = "=0.25.5", default-features = false, features = ["png"] }
+regex = "=1.11.1"
+rfd = "=0.15.4"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "values": [
+    {
+      "name": "build_and_view_shortcut",
+      "group": "shortcuts",
+      "value": "F5",
+      "source": "function 0x1400754f0"
+    },
+    {
+      "name": "compile_shortcut",
+      "group": "shortcuts",
+      "value": "F6",
+      "source": "function 0x1400754f0"
+    },
+    {
+      "name": "view_pdf_shortcut",
+      "group": "shortcuts",
+      "value": "F7",
+      "source": "function 0x140518db0"
+    },
+    {
+      "name": "bibliography_shortcut",
+      "group": "shortcuts",
+      "value": "F8",
+      "source": "function 0x1400754f0"
+    },
+    {
+      "name": "default_compiler",
+      "group": "build",
+      "value": "pdflatex",
+      "source": "function 0x1400754f0"
+    },
+    {
+      "name": "default_pdflatex_flags",
+      "group": "build",
+      "value": "-synctex=1 -interaction=nonstopmode",
+      "source": "function 0x1400754f0"
+    },
+    {
+      "name": "automatic_rerun_commands",
+      "group": "build",
+      "value": "compile|latex|pdflatex|lualatex|xelatex",
+      "source": "instruction 0x140075700 in function 0x1400754f0"
+    },
+    {
+      "name": "automatic_rerun_times",
+      "group": "build",
+      "value": 5,
+      "source": "instruction 0x1400ee53d in function 0x1400e9130"
+    },
+    {
+      "name": "max_expanding_nesting_deep",
+      "group": "build",
+      "value": 10,
+      "source": "instruction 0x14007557d in function 0x1400754f0"
+    },
+    {
+      "name": "preview_compile_timeout",
+      "group": "build",
+      "value": 15000,
+      "unit": "ms",
+      "source": "instruction 0x140075920 in function 0x1400754f0"
+    },
+    {
+      "name": "log_warn_file_size_mb",
+      "group": "diagnostics",
+      "value": 16.0,
+      "unit": "MB",
+      "source": "instruction 0x1400efea3 / f64 0x140752748 in function 0x1400e9130"
+    },
+    {
+      "name": "max_recent_files",
+      "group": "files",
+      "value": 5,
+      "source": "instruction 0x1400eb34e in function 0x1400e9130"
+    },
+    {
+      "name": "max_recent_projects",
+      "group": "files",
+      "value": 3,
+      "source": "instruction 0x1400eb3a2 in function 0x1400e9130"
+    },
+    {
+      "name": "max_recent_sessions",
+      "group": "files",
+      "value": 5,
+      "source": "instruction 0x1400eb3f6 in function 0x1400e9130"
+    },
+    {
+      "name": "editor_word_wrap_mode",
+      "group": "editor",
+      "value": 1,
+      "source": "instruction 0x1400ec08f in function 0x1400e9130"
+    },
+    {
+      "name": "editor_wrap_line_width",
+      "group": "editor",
+      "value": 80,
+      "unit": "chars",
+      "source": "instruction 0x1400ec0e2 in function 0x1400e9130"
+    },
+    {
+      "name": "editor_auto_indent",
+      "group": "editor",
+      "value": true,
+      "source": "instruction 0x1400ec302 in function 0x1400e9130"
+    },
+    {
+      "name": "editor_tab_stop",
+      "group": "editor",
+      "value": 4,
+      "unit": "spaces",
+      "source": "instruction 0x1400ec9ad in function 0x1400e9130"
+    },
+    {
+      "name": "editor_mouse_wheel_zoom",
+      "group": "editor",
+      "value": true,
+      "source": "instruction 0x1400ed143 in function 0x1400e9130"
+    },
+    {
+      "name": "gui_toolbar_icon_size",
+      "group": "gui",
+      "value": 24,
+      "unit": "px",
+      "source": "instruction 0x1400ef19c in function 0x1400e9130"
+    },
+    {
+      "name": "gui_symbol_size",
+      "group": "gui",
+      "value": 32,
+      "unit": "px",
+      "source": "instruction 0x1400ef1d8 in function 0x1400e9130"
+    },
+    {
+      "name": "gui_secondary_toolbar_icon_size",
+      "group": "gui",
+      "value": 16,
+      "unit": "px",
+      "source": "instruction 0x1400ef214 in function 0x1400e9130"
+    },
+    {
+      "name": "preview_auto_delay",
+      "group": "preview",
+      "value": 300,
+      "unit": "ms",
+      "source": "instruction 0x1400ef495 in function 0x1400e9130"
+    },
+    {
+      "name": "preview_cache_size",
+      "group": "preview",
+      "value": 512,
+      "unit": "MB",
+      "source": "instruction 0x1400ef7f0 in function 0x1400e9130"
+    },
+    {
+      "name": "preview_dpi",
+      "group": "preview",
+      "value": 96,
+      "unit": "dpi",
+      "source": "instruction 0x1400ef951 in function 0x1400e9130"
+    },
+    {
+      "name": "preview_default_scale",
+      "group": "preview",
+      "value": 100,
+      "unit": "%",
+      "source": "instruction 0x1400ef9e9 in function 0x1400e9130"
+    },
+    {
+      "name": "preview_zoom_step_factor",
+      "group": "preview",
+      "value": 1.4142135,
+      "source": "instruction 0x1400efa89 / f64 0x140752740 in function 0x1400e9130"
+    },
+    {
+      "name": "preview_highlight_duration",
+      "group": "preview",
+      "value": 2000,
+      "unit": "ms",
+      "source": "instruction 0x1400efd3b in function 0x1400e9130"
+    },
+    {
+      "name": "default_document_class",
+      "group": "wizard",
+      "value": "article",
+      "source": "function 0x14022a720"
+    },
+    {
+      "name": "default_typeface_size",
+      "group": "wizard",
+      "value": "10pt",
+      "source": "instruction 0x14022a7e9 in function 0x14022a720"
+    },
+    {
+      "name": "default_window_width",
+      "group": "layout",
+      "value": 1380,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "default_window_height",
+      "group": "layout",
+      "value": 860,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "sidepanel_width",
+      "group": "layout",
+      "value": 240,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "bottom_panel_height",
+      "group": "layout",
+      "value": 175,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "preview_panel_width",
+      "group": "layout",
+      "value": 450,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "editor_font_size",
+      "group": "editor",
+      "value": 14.0,
+      "unit": "px",
+      "estimated": true
+    }
+  ]
+}
