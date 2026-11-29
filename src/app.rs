@@ -15,6 +15,9 @@ use crate::annotations::{
 use crate::compiler::{
     clean_aux_files, spawn_bibliography, spawn_compile, BuildResult, CompilerKind,
 };
+use crate::file_dialog::{
+    pick_folder, pick_open_latex_file, pick_save_latex_file, pick_save_pdf_file,
+};
 use crate::latex::{
     analyze_document, compute_completions, highlight_latex, CompletionItem, DiagSeverity,
     Diagnostic, DocumentAnalysis,
@@ -42,10 +45,18 @@ const PREVIEW_HIGHLIGHT_DURATION_MS: u128 = 2000; // 0x1400efd3b
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SideTab {
     Structure,
+    Files,
     Symbols,
     Notes,
     Bookmarks,
     Stats,
+}
+
+#[derive(Clone, Debug)]
+struct FolderEntry {
+    name: String,
+    path: PathBuf,
+    is_dir: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -299,6 +310,14 @@ pub struct TexForgeApp {
     symbol_favorites: Vec<String>,
     symbol_recent: Vec<String>,
 
+    // File / Folder Explorer panel state
+    explorer_root: PathBuf,
+    explorer_filter: String,
+    explorer_latex_only: bool,
+    explorer_cache: HashMap<PathBuf, Vec<FolderEntry>>,
+    explorer_new_file_name: String,
+    show_new_file_input: bool,
+
     // Preview, PDF Annotations & Live Edit state
     preview_zoom: f32,
     preview_panel_width: f32,
@@ -435,6 +454,12 @@ impl TexForgeApp {
                 r"\sum".to_string(),
                 r"\mathbb{R}".to_string(),
             ],
+            explorer_root: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
+            explorer_filter: String::new(),
+            explorer_latex_only: false,
+            explorer_cache: HashMap::new(),
+            explorer_new_file_name: String::new(),
+            show_new_file_input: false,
             preview_zoom: PREVIEW_DEFAULT_SCALE,
             preview_panel_width: 480.0,
             preview_mode: PreviewMode::View,
@@ -520,6 +545,10 @@ impl TexForgeApp {
                     }
                 }
             }
+            "files" => {
+                self.theme = AppTheme::ModernLight;
+                self.side_tab = SideTab::Files;
+            }
             _ => {}
         }
     }
@@ -539,42 +568,122 @@ impl TexForgeApp {
     }
 
     fn open_file_dialog(&mut self) {
-        if let Some(path) = rfd::FileDialog::new()
-            .add_filter("LaTeX Files", &["tex", "bib", "sty", "cls"])
-            .add_filter("All Files", &["*"])
-            .pick_file()
+        if let Some(path) = pick_open_latex_file() {
+            if let Some(parent) = path.parent() {
+                self.explorer_root = parent.to_path_buf();
+                self.explorer_cache.clear();
+            }
+            self.open_path_in_tab(path);
+        }
+    }
+
+    fn open_folder_dialog(&mut self) {
+        if let Some(dir) = pick_folder() {
+            let name = dir
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("folder")
+                .to_string();
+            self.explorer_root = dir;
+            self.explorer_cache.clear();
+            self.show_sidepanel = true;
+            self.side_tab = SideTab::Files;
+            self.status_message = format!("Opened folder {}", name);
+        }
+    }
+
+    fn open_path_in_tab(&mut self, path: PathBuf) {
+        // If already open in a tab, just switch to it
+        if let Some(existing_idx) = self
+            .docs
+            .iter()
+            .position(|d| d.path.as_ref() == Some(&path))
         {
-            match std::fs::read_to_string(&path) {
-                Ok(content) => {
-                    let title = path
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("untitled.tex")
-                        .to_string();
-                    self.recent_files.retain(|p| p != &path);
-                    self.recent_files.insert(0, path.clone());
-                    self.recent_files.truncate(MAX_RECENT_FILES);
-                    self.docs
-                        .push(DocumentTab::new(title.clone(), Some(path), content));
-                    self.active_doc = self.docs.len() - 1;
-                    self.status_message = format!("Opened {}", title);
-                }
-                Err(e) => {
-                    self.messages_log
-                        .push_str(&format!("\nError opening file: {}\n", e));
-                    self.status_message = "Failed to open file".to_string();
-                }
+            self.active_doc = existing_idx;
+            self.status_message = format!("Switched to {}", self.docs[existing_idx].title);
+            return;
+        }
+
+        // Open PDFs with system viewer
+        if path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("pdf"))
+            .unwrap_or(false)
+        {
+            #[cfg(target_os = "windows")]
+            let _ = std::process::Command::new("cmd")
+                .args(["/C", "start", "", &path.to_string_lossy()])
+                .spawn();
+            #[cfg(target_os = "linux")]
+            let _ = std::process::Command::new("xdg-open").arg(&path).spawn();
+            #[cfg(target_os = "macos")]
+            let _ = std::process::Command::new("open").arg(&path).spawn();
+            self.status_message = format!(
+                "Opened PDF {}",
+                path.file_name().and_then(|n| n.to_str()).unwrap_or("")
+            );
+            return;
+        }
+
+        match std::fs::read_to_string(&path) {
+            Ok(content) => {
+                let title = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("untitled.tex")
+                    .to_string();
+                self.recent_files.retain(|p| p != &path);
+                self.recent_files.insert(0, path.clone());
+                self.recent_files.truncate(MAX_RECENT_FILES);
+                self.docs
+                    .push(DocumentTab::new(title.clone(), Some(path), content));
+                self.active_doc = self.docs.len() - 1;
+                self.status_message = format!("Opened {}", title);
+            }
+            Err(e) => {
+                self.messages_log
+                    .push_str(&format!("\nError opening {}: {}\n", path.display(), e));
+                self.status_message = "Could not open file as text".to_string();
             }
         }
+    }
+
+    fn read_dir_cached(&mut self, dir: &PathBuf) -> Vec<FolderEntry> {
+        if let Some(cached) = self.explorer_cache.get(dir) {
+            return cached.clone();
+        }
+        let mut entries = Vec::new();
+        if let Ok(read_dir) = std::fs::read_dir(dir) {
+            for entry in read_dir.flatten() {
+                let path = entry.path();
+                let name = entry.file_name().to_string_lossy().to_string();
+                let is_dir = path.is_dir();
+                // Skip noisy internal build/vcs folders
+                if is_dir
+                    && matches!(
+                        name.as_str(),
+                        ".git" | "target" | "node_modules" | ".idea" | ".vscode"
+                    )
+                {
+                    continue;
+                }
+                entries.push(FolderEntry { name, path, is_dir });
+            }
+        }
+        entries.sort_by(|a, b| {
+            b.is_dir
+                .cmp(&a.is_dir)
+                .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+        });
+        self.explorer_cache.insert(dir.clone(), entries.clone());
+        entries
     }
 
     fn save_current(&mut self, save_as: bool) -> bool {
         let target_path = if save_as || self.current_doc().path.is_none() {
             let default_name = self.current_doc().title.clone();
-            rfd::FileDialog::new()
-                .set_file_name(&default_name)
-                .add_filter("LaTeX Files", &["tex"])
-                .save_file()
+            pick_save_latex_file(&default_name)
         } else {
             self.current_doc().path.clone()
         };
@@ -615,11 +724,7 @@ impl TexForgeApp {
             .trim_end_matches(".tex")
             .to_string()
             + ".pdf";
-        if let Some(pdf_path) = rfd::FileDialog::new()
-            .set_file_name(&default_pdf)
-            .add_filter("PDF Document", &["pdf"])
-            .save_file()
-        {
+        if let Some(pdf_path) = pick_save_pdf_file(&default_pdf) {
             let doc = self.current_doc();
             let out = compile_latex_to_pdf(&doc.content, &doc.title, &doc.annotations);
             match std::fs::write(&pdf_path, &out.pdf_bytes) {
@@ -1180,6 +1285,10 @@ impl TexForgeApp {
                     self.open_file_dialog();
                     ui.close_menu();
                 }
+                if ui.button("Open Folder...").clicked() {
+                    self.open_folder_dialog();
+                    ui.close_menu();
+                }
                 if !self.recent_files.is_empty() {
                     let recents = self.recent_files.clone();
                     ui.menu_button("Recent Files", |ui| {
@@ -1619,6 +1728,7 @@ impl TexForgeApp {
                         ui.spacing_mut().item_spacing.y = 6.0;
                         for (tab, icon, tip) in [
                             (SideTab::Structure, "≡", "Document Structure"),
+                            (SideTab::Files, "📁", "Files & Folders Explorer"),
                             (SideTab::Symbols, "α", "Math & LaTeX Symbols"),
                             (SideTab::Notes, "✎", "PDF Highlights & Pop-up Notes"),
                             (SideTab::Bookmarks, "⚑", "Line Bookmarks"),
@@ -1647,6 +1757,7 @@ impl TexForgeApp {
                 ui.set_min_width(180.0);
                 let header_title = match self.side_tab {
                     SideTab::Structure => "Structure",
+                    SideTab::Files => "Files",
                     SideTab::Symbols => "Symbols",
                     SideTab::Notes => "PDF Notes",
                     SideTab::Bookmarks => "Bookmarks",
@@ -1664,6 +1775,7 @@ impl TexForgeApp {
 
                 match self.side_tab {
                     SideTab::Structure => self.ui_structure_tree(ui, p),
+                    SideTab::Files => self.ui_files_panel(ui, p),
                     SideTab::Symbols => self.ui_symbols_panel(ui, p),
                     SideTab::Notes => self.ui_notes_panel(ui, p),
                     SideTab::Bookmarks => self.ui_bookmarks_panel(ui, p),
@@ -1671,6 +1783,201 @@ impl TexForgeApp {
                 }
             });
         });
+    }
+
+    fn ui_files_panel(&mut self, ui: &mut Ui, p: Palette) {
+        // Folder toolbar: Open Folder, Up, Refresh, New File
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            if ui
+                .small_button("Open Folder")
+                .on_hover_text("Choose a project folder to browse")
+                .clicked()
+            {
+                self.open_folder_dialog();
+            }
+            if ui
+                .small_button("↑")
+                .on_hover_text("Go to parent folder")
+                .clicked()
+            {
+                if let Some(parent) = self.explorer_root.parent().map(|x| x.to_path_buf()) {
+                    self.explorer_root = parent;
+                    self.explorer_cache.clear();
+                }
+            }
+            if ui
+                .small_button("↻")
+                .on_hover_text("Refresh folder listing")
+                .clicked()
+            {
+                self.explorer_cache.clear();
+            }
+            if ui
+                .small_button("+ File")
+                .on_hover_text("Create a new .tex file in this folder")
+                .clicked()
+            {
+                self.show_new_file_input = !self.show_new_file_input;
+                if self.show_new_file_input && self.explorer_new_file_name.is_empty() {
+                    self.explorer_new_file_name = "chapter.tex".to_string();
+                }
+            }
+        });
+
+        if self.show_new_file_input {
+            ui.add_space(3.0);
+            ui.horizontal(|ui| {
+                let r = ui.add(
+                    TextEdit::singleline(&mut self.explorer_new_file_name)
+                        .desired_width(120.0)
+                        .hint_text("filename.tex"),
+                );
+                if ui.small_button("Create").clicked()
+                    || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)))
+                {
+                    let raw = self.explorer_new_file_name.trim();
+                    if !raw.is_empty() {
+                        let fname = if raw.contains('.') {
+                            raw.to_string()
+                        } else {
+                            format!("{}.tex", raw)
+                        };
+                        let full = self.explorer_root.join(&fname);
+                        if !full.exists() {
+                            let _ = std::fs::write(&full, "");
+                        }
+                        self.explorer_cache.clear();
+                        self.show_new_file_input = false;
+                        self.explorer_new_file_name.clear();
+                        self.open_path_in_tab(full);
+                    }
+                }
+            });
+        }
+
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.add(
+                TextEdit::singleline(&mut self.explorer_filter)
+                    .hint_text("Filter files...")
+                    .desired_width(105.0),
+            );
+            ui.checkbox(&mut self.explorer_latex_only, RichText::new("TeX").small())
+                .on_hover_text("Show only LaTeX / document files (.tex, .bib, .sty, .cls, .pdf, .md)");
+        });
+
+        ui.add_space(4.0);
+        let root_path = self.explorer_root.clone();
+        let root_name = root_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| root_path.to_string_lossy().to_string());
+        ui.label(RichText::new(format!("📂 {}", root_name)).strong().color(p.accent))
+            .on_hover_text(root_path.to_string_lossy().to_string());
+        ui.separator();
+
+        let active_path = self.current_doc().path.clone();
+        let mut clicked_file: Option<PathBuf> = None;
+
+        ScrollArea::vertical()
+            .id_salt("files_explorer_scroll")
+            .show(ui, |ui| {
+                self.ui_folder_children(ui, &root_path, 0, active_path.as_ref(), p, &mut clicked_file);
+            });
+
+        if let Some(path) = clicked_file {
+            self.open_path_in_tab(path);
+        }
+    }
+
+    fn ui_folder_children(
+        &mut self,
+        ui: &mut Ui,
+        dir: &PathBuf,
+        depth: usize,
+        active_path: Option<&PathBuf>,
+        p: Palette,
+        clicked_file: &mut Option<PathBuf>,
+    ) {
+        if depth > 6 {
+            return;
+        }
+        let entries = self.read_dir_cached(dir);
+        let query = self.explorer_filter.trim().to_ascii_lowercase();
+        let latex_only = self.explorer_latex_only;
+
+        if entries.is_empty() && depth == 0 {
+            ui.label(RichText::new("(Empty folder)").small().color(p.text_muted));
+            return;
+        }
+
+        for entry in entries {
+            if entry.is_dir {
+                let id = ui.make_persistent_id(&entry.path);
+                egui::collapsing_header::CollapsingState::load_with_default_open(
+                    ui.ctx(),
+                    id,
+                    false,
+                )
+                .show_header(ui, |ui| {
+                    ui.label(
+                        RichText::new(format!("📁 {}", entry.name))
+                            .size(13.5)
+                            .color(p.text_primary),
+                    );
+                })
+                .body(|ui| {
+                    self.ui_folder_children(
+                        ui,
+                        &entry.path,
+                        depth + 1,
+                        active_path,
+                        p,
+                        clicked_file,
+                    );
+                });
+            } else {
+                if !query.is_empty() && !entry.name.to_ascii_lowercase().contains(&query) {
+                    continue;
+                }
+                let ext = entry
+                    .path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                if latex_only
+                    && !matches!(
+                        ext.as_str(),
+                        "tex" | "bib" | "sty" | "cls" | "pdf" | "md" | "txt"
+                    )
+                {
+                    continue;
+                }
+
+                let is_open = active_path == Some(&entry.path);
+                let (icon, color) = match ext.as_str() {
+                    "tex" => ("📄", if is_open { p.accent } else { p.syn_structure }),
+                    "bib" | "sty" | "cls" => ("📚", p.syn_env),
+                    "pdf" => ("📕", p.error),
+                    "png" | "jpg" | "jpeg" | "svg" | "webp" => ("🖼", p.warning),
+                    _ => ("📃", p.text_primary),
+                };
+
+                let resp = ui.selectable_label(
+                    is_open,
+                    RichText::new(format!("{} {}", icon, entry.name))
+                        .size(13.5)
+                        .color(color),
+                );
+                if resp.clicked() {
+                    *clicked_file = Some(entry.path.clone());
+                }
+                resp.on_hover_text(entry.path.to_string_lossy().to_string());
+            }
+        }
     }
 
     fn ui_notes_panel(&mut self, ui: &mut Ui, p: Palette) {
@@ -2856,6 +3163,14 @@ impl TexForgeApp {
                             #[cfg(target_os = "windows")]
                             let _ = std::process::Command::new("cmd")
                                 .args(["/C", "start", "", &pdf_path.to_string_lossy()])
+                                .spawn();
+                            #[cfg(target_os = "linux")]
+                            let _ = std::process::Command::new("xdg-open")
+                                .arg(&pdf_path)
+                                .spawn();
+                            #[cfg(target_os = "macos")]
+                            let _ = std::process::Command::new("open")
+                                .arg(&pdf_path)
                                 .spawn();
                         }
                     }

@@ -3,6 +3,7 @@
 mod annotations;
 mod app;
 mod compiler;
+mod file_dialog;
 mod latex;
 mod pdf_compiler;
 mod preview;

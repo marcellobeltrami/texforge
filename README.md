@@ -23,7 +23,7 @@
 - **Bidirectional Live Preview Editing**: Switch the preview pane to **Live Edit** to edit titles, authors, headings, abstracts, paragraphs, equations, and lists—or insert new sections, equations, and lists—directly on the light paper sheet without writing raw LaTeX.
 - **Simultaneous Change Tracking**: Additions (`+ ADDED`, green) and edits (`~ EDITED`, blue) are tracked in real time across both the LaTeX editor gutter and the PDF preview sheet, whether you type in code or in Live Edit mode.
 - **Modern Four-Pane Workspace**:
-  - **Left Sidepanel**: Live Document Structure outline (sections, labels with one-click `\ref` insert, `% TODO` markers), searchable Math Symbol Palette (Greek, Operators, Relations, Arrows, Logic & Sets, Delimiters) with Favorites & Most Used, PDF Notes manager, Bookmarks, and live Document Statistics.
+  - **Left Sidepanel**: Live Document Structure outline (sections, labels with one-click `\ref` insert, `% TODO` markers), interactive **Files & Folders Explorer** (browse folders, filter LaTeX files, create new `.tex` files, and open files/PDFs with a click), searchable Math Symbol Palette (Greek, Operators, Relations, Arrows, Logic & Sets, Delimiters) with Favorites & Most Used, PDF Notes manager, Bookmarks, and live Document Statistics.
   - **Center Editor**: Multi-tab LaTeX editor with syntax highlighting, pixel-aligned line numbers, inline diagnostic & bookmark indicators, LaTeX & `\ref{...}` autocomplete (`Ctrl+Space`), Find & Replace (`Ctrl+F` with regex/case/whole-word), and a central quick-format toolbar.
   - **Bottom Dock**: Compiler Messages, parsed Log table (Errors / Warnings / Bad Boxes with click-to-jump), live Diagnostics checker, and Search Results.
   - **Right Preview & Smooth Split Handle**: Zoomable A4 paper preview (`50%`–`200%` using TeXstudio's $\sqrt{2}$ step factor), click-to-sync inverse search, and a smooth rounded-edge grab handle for flicker-free split resizing.
@@ -41,6 +41,31 @@
 
 ### Text-Selection Highlighter Mode & Math Symbol Palette
 ![TexForge Highlighter and Symbols](docs/screenshot-highlighter-symbols.png)
+
+---
+
+## Prebuilt Releases & Installers
+
+Ready-to-use release packages are located in the `dist/` folder:
+
+### Windows (64-bit)
+- **Windows Installer**: `dist/TexForge-Setup-0.1.0-win64.exe`
+  - Double-click to install TexForge to `%LOCALAPPDATA%\Programs\TexForge` (no administrator prompt required), create Start Menu and Desktop shortcuts with the TexForge icon, and register TexForge in Windows **Apps & Features** for clean uninstallation.
+  - Supports silent installation via `TexForge-Setup-0.1.0-win64.exe --silent`.
+  - An optional Inno Setup script is also included at `installer/texforge.iss`.
+- **Portable Executable**: `dist/texforge-0.1.0-win64.exe` (run directly with no installation).
+
+### Ubuntu / Debian Linux (`amd64` / `x86_64`, glibc 2.31+)
+- **Debian / Ubuntu Package**: `dist/texforge_0.1.0_amd64.deb`
+  ```bash
+  sudo apt install ./dist/texforge_0.1.0_amd64.deb
+  ```
+  Installs `/usr/bin/texforge`, the desktop launcher entry, and the 256×256 application icon.
+- **Standalone Release Binary**: `dist/texforge-0.1.0-linux-x86_64`
+  ```bash
+  chmod +x dist/texforge-0.1.0-linux-x86_64
+  ./dist/texforge-0.1.0-linux-x86_64
+  ```
 
 ---
 
